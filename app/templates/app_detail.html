@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}{{ app.name }} - QA Control{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📦 {{ app.name }}</h1>
+    <div>
+        {% if app.is_due %}
+        <span class="badge badge-alert">DUE</span>
+        {% endif %}
+        <span class="badge badge-{{ app.status.value|lower }}">{{ app.status.value }}</span>
+        <span class="badge badge-{{ app.lifecycle.value|lower }}">{{ app.lifecycle.value }}</span>
+    </div>
+</div>
+
+<div class="details-grid">
+    <div class="details-section">
+        <h2>Información General</h2>
+        
+        <div class="detail-row">
+            <span class="detail-label">ID:</span>
+            <span>{{ app.id }}</span>
+        </div>
+        
+        <div class="detail-row">
+            <span class="detail-label">Ruta:</span>
+            <span class="monospace">{{ app.path }}</span>
+        </div>
+        
+        <div class="detail-row">
+            <span class="detail-label">Directorio:</span>
+            <span class="badge badge-{{ app.directory_group.value|lower }}">{{ app.directory_group.value }}</span>
+        </div>
+        
+        <div class="detail-row">
+            <span class="detail-label">Tier:</span>
+            <span class="badge badge-{{ app.importance_tier.value|lower }}">{{ app.importance_tier.value }}</span>
+        </div>
+        
+        <div class="detail-row">
+            <span class="detail-label">Licencia Requerida:</span>
+            <span>{{ 'Sí' if app.license_required else 'No' }}</span>
+        </div>
+        
+        {% if app.license_notes %}
+        <div class="detail-row">
+            <span class="detail-label">Notas de Licencia:</span>
+            <span>{{ app.license_notes }}</span>
+        </div>
+        {% endif %}
+        
+        {% if app.kb_link %}
+        <div class="detail-row">
+            <span class="detail-label">KB Link:</span>
+            <span><a href="{{ app.kb_link }}" target="_blank">{{ app.kb_link }}</a></span>
+        </div>
+        {% endif %}
+        
+        {% if app.notes %}
+        <div class="detail-row">
+            <span class="detail-label">Notas:</span>
+            <span>{{ app.notes }}</span>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="details-section">
+        <h2>Estado de Validación</h2>
+        
+        <div class="detail-row">
+            <span class="detail-label">Estado:</span>
+            <span class="badge badge-{{ app.status.value|lower }}">{{ app.status.value }}</span>
+        </div>
+        
+        <div class="detail-row">
+            <span class="detail-label">Última Prueba:</span>
+            <span>{{ app.last_tested_at or 'Nunca' }}</span>
+        </div>
+        
+        <div class="detail-row">
+            <span class="detail-label">Próxima Due:</span>
+            <span>{{ app.next_due_at or 'N/A' }}</span>
+        </div>
+        
+        <div class="detail-row">
+            <span class="detail-label">Revalidar Cada:</span>
+            <span>{{ app.revalidate_every_days }} días</span>
+        </div>
+        
+        {% if app.days_overdue > 0 %}
+        <div class="detail-row">
+            <span class="detail-label">Días Vencido:</span>
+            <span class="text-error">{{ app.days_overdue }} días</span>
+        </div>
+        {% endif %}
+        
+        {% if app.lifecycle == 'Retired' %}
+        <div class="detail-row">
+            <span class="detail-label">Fecha Retiro:</span>
+            <span>{{ app.retired_at }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Razón Retiro:</span>
+            <span>{{ app.retired_reason }}</span>
+        </div>
+        {% if app.retired_detail %}
+        <div class="detail-row">
+            <span class="detail-label">Detalle Retiro:</span>
+            <span>{{ app.retired_detail }}</span>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+{% if user.role in ['Tester', 'Admin'] %}
+<div class="section">
+    <h2>Crear Test Run</h2>
+    <form id="testRunForm" onsubmit="createTestRun(event)">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="result">Resultado *</label>
+                <select id="result" name="result" required>
+                    <option value="OK">OK</option>
+                    <option value="FAIL">FAIL</option>
+                    <option value="Blocked">Blocked</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="environment">Ambiente</label>
+                <input type="text" id="environment" name="environment" placeholder="Ej: Producción, Desarrollo">
+            </div>
+            
+            <div class="form-group">
+                <label for="kb_version">Versión KB</label>
+                <input type="text" id="kb_version" name="kb_version" placeholder="Ej: v1.2.3">
+            </div>
+            
+            <div class="form-group">
+                <label for="evidence">Evidencia (URL o ruta)</label>
+                <input type="text" id="evidence" name="evidence" placeholder="URL o ruta del archivo">
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="detail">Detalle *</label>
+            <textarea id="detail" name="detail" rows="4" required placeholder="Describe los pasos realizados y los resultados..."></textarea>
+        </div>
+        
+        <div id="testRunError" class="error-message" style="display:none;"></div>
+        
+        <button type="submit" class="btn btn-primary">Guardar Test Run</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="section">
+    <h2>Historial de Test Runs</h2>
+    
+    {% if test_runs %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Tester</th>
+                <th>Resultado</th>
+                <th>Ambiente</th>
+                <th>KB Version</th>
+                <th>Detalle</th>
+                <th>Evidencia</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for run in test_runs %}
+            <tr>
+                <td>{{ run.tested_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ run.tester }}</td>
+                <td><span class="badge badge-{{ run.result.value|lower }}">{{ run.result.value }}</span></td>
+                <td>{{ run.environment or '-' }}</td>
+                <td>{{ run.kb_version or '-' }}</td>
+                <td>{{ run.detail[:100] }}{% if run.detail|length > 100 %}...{% endif %}</td>
+                <td>
+                    {% if run.evidence %}
+                    {% set evidence_url = run.evidence if run.evidence.startswith(('http://', 'https://')) else 'https://' + run.evidence %}
+                    <a href="{{ evidence_url }}" target="_blank" rel="noopener noreferrer">Ver</a>
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No hay test runs registrados para esta aplicación.</p>
+    {% endif %}
+</div>
+
+<script>
+async function createTestRun(event) {
+    event.preventDefault();
+    
+    const formData = {
+        app_id: {{ app.id }},
+        result: document.getElementById('result').value,
+        environment: document.getElementById('environment').value,
+        detail: document.getElementById('detail').value,
+        evidence: document.getElementById('evidence').value,
+        kb_version: document.getElementById('kb_version').value
+    };
+    
+    const errorDiv = document.getElementById('testRunError');
+    
+    try {
+        const response = await fetch('/api/apps/{{ app.id }}/test-runs', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(formData)
+        });
+        
+        if (response.ok) {
+            window.location.reload();
+        } else {
+            const data = await response.json();
+            errorDiv.textContent = data.detail || 'Error al crear test run';
+            errorDiv.style.display = 'block';
+        }
+    } catch (error) {
+        errorDiv.textContent = 'Error de conexión';
+        errorDiv.style.display = 'block';
+    }
+}
+</script>
+{% endblock %}

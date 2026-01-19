@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Editar' if app else 'Nueva' }} Aplicación - QA Control{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>{{ '✏️ Editar' if app else '➕ Nueva' }} Aplicación</h1>
+</div>
+
+<div class="section">
+    <form method="post" action="{{ '/api/apps/' + app.id|string if app else '/api/apps/' }}">
+        <div class="form-group">
+            <label for="name">Nombre de la Aplicación: *</label>
+            <input type="text" id="name" name="name" value="{{ app.name if app else '' }}" required>
+        </div>
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label for="directory_group">Directorio: *</label>
+                <select id="directory_group" name="directory_group" required>
+                    <option value="">-- Seleccionar --</option>
+                    <option value="AESA" {% if app and app.directory_group.value == 'AESA' %}selected{% endif %}>AESA</option>
+                    <option value="PESOS" {% if app and app.directory_group.value == 'PESOS' %}selected{% endif %}>PESOS</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="importance_tier">Nivel de Importancia: *</label>
+                <select id="importance_tier" name="importance_tier" required>
+                    <option value="">-- Seleccionar --</option>
+                    <option value="Essential" {% if app and app.importance_tier.value == 'Essential' %}selected{% endif %}>🔴 Essential</option>
+                    <option value="Important" {% if app and app.importance_tier.value == 'Important' %}selected{% endif %}>🟠 Important</option>
+                    <option value="Normal" {% if app and app.importance_tier.value == 'Normal' %}selected{% endif %}>🟢 Normal</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label for="revalidate_every_days">Revalidar cada (días): *</label>
+                <input type="number" id="revalidate_every_days" name="revalidate_every_days" 
+                       value="{{ app.revalidate_every_days if app else 30 }}" min="1" required>
+                <small class="text-muted">Ejemplo: 30, 60, 90 días</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="lifecycle">Ciclo de Vida: *</label>
+                <select id="lifecycle" name="lifecycle" required>
+                    <option value="Active" {% if not app or app.lifecycle.value == 'Active' %}selected{% endif %}>✅ Active</option>
+                    <option value="Deprecated" {% if app and app.lifecycle.value == 'Deprecated' %}selected{% endif %}>⚠️ Deprecated</option>
+                    <option value="Retired" {% if app and app.lifecycle.value == 'Retired' %}selected{% endif %}>🔴 Retired</option>
+                    <option value="Archived" {% if app and app.lifecycle.value == 'Archived' %}selected{% endif %}>📦 Archived</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="path">Ruta (opcional):</label>
+            <input type="text" id="path" name="path" value="{{ app.path if app else '' }}">
+            <small class="text-muted">Ruta física de la aplicación en el servidor</small>
+        </div>
+        
+        <div class="form-group">
+            <label for="notes">Notas (opcional):</label>
+            <textarea id="notes" name="notes" rows="4">{{ app.notes if app else '' }}</textarea>
+        </div>
+        
+        {% if app and app.lifecycle.value in ['Retired', 'Deprecated'] %}
+        <div class="form-group">
+            <label for="retired_reason">Razón de Retiro/Deprecación:</label>
+            <input type="text" id="retired_reason" name="retired_reason" value="{{ app.retired_reason if app else '' }}">
+        </div>
+        
+        <div class="form-group">
+            <label for="retired_detail">Detalle:</label>
+            <textarea id="retired_detail" name="retired_detail" rows="3">{{ app.retired_detail if app else '' }}</textarea>
+        </div>
+        {% endif %}
+        
+        <div class="button-group">
+            <button type="submit" class="btn btn-success">{{ '💾 Guardar Cambios' if app else '➕ Crear Aplicación' }}</button>
+            <a href="/apps" class="btn">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+<style>
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+@media (max-width: 768px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+{% endblock %}

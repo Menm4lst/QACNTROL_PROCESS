@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - QA Control</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        .stat-card {
+            border-left: 4px solid #366092;
+            transition: transform 0.2s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-bottom: 30px;
+        }
+        .critical-app {
+            border-left: 3px solid #dc3545;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #fff5f5;
+        }
+        .export-btn {
+            margin: 5px;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-clipboard-check"></i> QA Control System
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/apps">Apps</a>
+                <a class="nav-link" href="/scan">Escanear</a>
+                <a class="nav-link" href="/users">Usuarios</a>
+                <a class="nav-link active" href="/dashboard"><i class="fas fa-chart-line"></i> Dashboard</a>
+                <a class="nav-link" href="/logout">Salir</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-chart-line"></i> Dashboard</h1>
+            <div>
+                <a href="/reports/apps/excel" class="btn btn-success export-btn">
+                    <i class="fas fa-file-excel"></i> Exportar Apps (Excel)
+                </a>
+                <a href="/reports/due-apps/excel" class="btn btn-warning export-btn">
+                    <i class="fas fa-exclamation-triangle"></i> Apps Vencidas (Excel)
+                </a>
+                <a href="/reports/executive-summary/pdf" class="btn btn-danger export-btn">
+                    <i class="fas fa-file-pdf"></i> Resumen Ejecutivo (PDF)
+                </a>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Total Apps</h6>
+                        <h2 class="card-title" id="total-apps">-</h2>
+                        <i class="fas fa-layer-group fa-2x text-primary float-end"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Apps Vencidas</h6>
+                        <h2 class="card-title text-danger" id="due-apps">-</h2>
+                        <i class="fas fa-exclamation-circle fa-2x text-danger float-end"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Estado OK</h6>
+                        <h2 class="card-title text-success" id="ok-apps">-</h2>
+                        <i class="fas fa-check-circle fa-2x text-success float-end"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Estado FAIL</h6>
+                        <h2 class="card-title text-warning" id="fail-apps">-</h2>
+                        <i class="fas fa-times-circle fa-2x text-warning float-end"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row 1 -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Distribución por Estado</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="statusChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Distribución por Importancia</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="tierChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row 2 -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Distribución por Ciclo de Vida</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="lifecycleChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-warning text-dark">
+                        <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Distribución por Directorio</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="directoryChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline Chart -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-dark text-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-line"></i> Tests Realizados (Últimos 30 Días)</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="timelineChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Critical Due Apps -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="mb-0"><i class="fas fa-exclamation-triangle"></i> Aplicaciones Críticas Vencidas</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="critical-due-apps"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Fetch dashboard data
+        fetch('/api/dashboard/stats')
+            .then(response => response.json())
+            .then(data => {
+                console.log('Dashboard data:', data);
+                
+                // Update summary cards
+                const totalApps = Object.values(data.status_distribution).reduce((a, b) => a + b, 0);
+                document.getElementById('total-apps').textContent = totalApps;
+                document.getElementById('due-apps').textContent = data.critical_due_apps.length;
+                document.getElementById('ok-apps').textContent = data.status_distribution.OK || 0;
+                document.getElementById('fail-apps').textContent = data.status_distribution.FAIL || 0;
+                
+                // Status Chart (Pie)
+                const statusCtx = document.getElementById('statusChart').getContext('2d');
+                new Chart(statusCtx, {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(data.status_distribution),
+                        datasets: [{
+                            data: Object.values(data.status_distribution),
+                            backgroundColor: ['#28A745', '#DC3545', '#FFC107', '#6C757D']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+                
+                // Tier Chart (Pie)
+                const tierCtx = document.getElementById('tierChart').getContext('2d');
+                new Chart(tierCtx, {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(data.tier_distribution),
+                        datasets: [{
+                            data: Object.values(data.tier_distribution),
+                            backgroundColor: ['#DC3545', '#FFC107', '#28A745']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+                
+                // Lifecycle Chart (Bar)
+                const lifecycleCtx = document.getElementById('lifecycleChart').getContext('2d');
+                new Chart(lifecycleCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: Object.keys(data.lifecycle_distribution),
+                        datasets: [{
+                            label: 'Cantidad',
+                            data: Object.values(data.lifecycle_distribution),
+                            backgroundColor: '#17A2B8'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            }
+                        }
+                    }
+                });
+                
+                // Directory Chart (Bar)
+                const directoryCtx = document.getElementById('directoryChart').getContext('2d');
+                new Chart(directoryCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: Object.keys(data.directory_distribution),
+                        datasets: [{
+                            label: 'Cantidad',
+                            data: Object.values(data.directory_distribution),
+                            backgroundColor: '#FFC107'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            }
+                        }
+                    }
+                });
+                
+                // Timeline Chart (Line)
+                const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+                const timelineLabels = Object.keys(data.test_timeline).sort();
+                const timelineData = timelineLabels.map(date => data.test_timeline[date]);
+                
+                new Chart(timelineCtx, {
+                    type: 'line',
+                    data: {
+                        labels: timelineLabels,
+                        datasets: [{
+                            label: 'Tests Realizados',
+                            data: timelineData,
+                            borderColor: '#366092',
+                            backgroundColor: 'rgba(54, 96, 146, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            }
+                        }
+                    }
+                });
+                
+                // Critical Due Apps
+                const criticalDiv = document.getElementById('critical-due-apps');
+                if (data.critical_due_apps.length === 0) {
+                    criticalDiv.innerHTML = '<p class="text-success"><i class="fas fa-check-circle"></i> No hay aplicaciones críticas vencidas</p>';
+                } else {
+                    let html = '';
+                    data.critical_due_apps.forEach(app => {
+                        html += `
+                            <div class="critical-app">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <strong><a href="/apps/${app.id}">${app.name}</a></strong>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <span class="badge bg-secondary">${app.directory}</span>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <span class="badge bg-info">${app.status}</span>
+                                    </div>
+                                    <div class="col-md-3 text-end">
+                                        <span class="badge bg-danger">${app.days_overdue} días vencido</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    criticalDiv.innerHTML = html;
+                }
+            })
+            .catch(error => {
+                console.error('Error loading dashboard:', error);
+                alert('Error cargando dashboard');
+            });
+    </script>
+</body>
+</html>

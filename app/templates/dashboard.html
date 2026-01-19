@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - QA Control{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📊 Dashboard de Control QA</h1>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3>Total Apps</h3>
+        <div class="stat-value">{{ total_apps }}</div>
+    </div>
+    <div class="stat-card pending">
+        <h3>Pendientes</h3>
+        <div class="stat-value">{{ pending_count }}</div>
+    </div>
+    <div class="stat-card ok">
+        <h3>OK</h3>
+        <div class="stat-value">{{ ok_count }}</div>
+    </div>
+    <div class="stat-card fail">
+        <h3>Fallas</h3>
+        <div class="stat-value">{{ fail_count }}</div>
+    </div>
+    <div class="stat-card blocked">
+        <h3>Bloqueadas</h3>
+        <div class="stat-value">{{ blocked_count }}</div>
+    </div>
+    <div class="stat-card">
+        <h3>Retiradas</h3>
+        <div class="stat-value">{{ retired_count }}</div>
+    </div>
+</div>
+
+{% if critical_due_apps %}
+<div class="section critical-section">
+    <h2>🔴 Aplicaciones Críticas Vencidas</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Directorio</th>
+                <th>Tier</th>
+                <th>Estado</th>
+                <th>Última Prueba</th>
+                <th>Próxima Prueba</th>
+                <th>Días Vencido</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for app in critical_due_apps %}
+            <tr>
+                <td><a href="/apps/{{ app.id }}">{{ app.name }}</a></td>
+                <td><span class="badge">{{ app.directory_group }}</span></td>
+                <td><span class="badge tier-{{ app.importance_tier }}">Tier {{ app.importance_tier }}</span></td>
+                <td><span class="badge status-{{ app.status }}">{{ app.status }}</span></td>
+                <td>{{ app.last_tested_at.strftime('%Y-%m-%d') if app.last_tested_at else 'Nunca' }}</td>
+                <td>{{ app.next_due_at.strftime('%Y-%m-%d') if app.next_due_at else '-' }}</td>
+                <td class="text-error">{{ app.days_overdue }} días</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="section">
+    <h2>✅ No hay aplicaciones críticas vencidas</h2>
+    <p class="text-success">Todas las aplicaciones críticas están al día.</p>
+</div>
+{% endif %}
+
+{% endblock %}

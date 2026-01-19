@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Escanear Directorios - QA Control{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🔍 Escanear Directorios</h1>
+</div>
+
+<div class="section">
+    <h2>Configuración de Rutas</h2>
+    <p class="text-muted">Asegúrate de configurar las rutas en el archivo .env:</p>
+    <ul>
+        <li><strong>DIR_AESA</strong>: Ruta al directorio AESA</li>
+        <li><strong>DIR_PESOS</strong>: Ruta al directorio PESOS</li>
+    </ul>
+</div>
+
+<div class="section">
+    <h2>Ejecutar Escaneo</h2>
+    <p>Selecciona los directorios a escanear:</p>
+    
+    <form id="scanForm" onsubmit="runScan(event)">
+        <div class="checkbox-group">
+            {% for dir in directories %}
+            <label class="checkbox-label">
+                <input type="checkbox" name="directories" value="{{ dir }}" checked>
+                {{ dir }}
+            </label>
+            {% endfor %}
+        </div>
+        
+        <div id="scanStatus" style="display:none; margin-top: 1rem;"></div>
+        
+        <button type="submit" class="btn btn-primary" id="scanButton">Iniciar Escaneo</button>
+    </form>
+</div>
+
+<div id="scanResults" class="section" style="display:none;">
+    <h2>Resultados del Escaneo</h2>
+    <div id="resultsContent"></div>
+</div>
+
+<script>
+async function runScan(event) {
+    event.preventDefault();
+    
+    const checkboxes = document.querySelectorAll('input[name="directories"]:checked');
+    const directories = Array.from(checkboxes).map(cb => cb.value);
+    
+    if (directories.length === 0) {
+        alert('Selecciona al menos un directorio');
+        return;
+    }
+    
+    const statusDiv = document.getElementById('scanStatus');
+    const resultsDiv = document.getElementById('scanResults');
+    const resultsContent = document.getElementById('resultsContent');
+    const button = document.getElementById('scanButton');
+    
+    statusDiv.style.display = 'block';
+    statusDiv.innerHTML = '<p class="text-info">⏳ Escaneando directorios...</p>';
+    button.disabled = true;
+    resultsDiv.style.display = 'none';
+    
+    try {
+        const response = await fetch('/api/scan/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({directories: directories})
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            
+            statusDiv.innerHTML = '<p class="text-success">✅ Escaneo completado</p>';
+            
+            let html = '<div class="stats-grid">';
+            html += `<div class="stat-card success"><div class="stat-value">${data.created}</div><div class="stat-label">Creadas</div></div>`;
+            html += `<div class="stat-card"><div class="stat-value">${data.updated}</div><div class="stat-label">Actualizadas</div></div>`;
+            html += `<div class="stat-card retired"><div class="stat-value">${data.retired}</div><div class="stat-label">Retiradas</div></div>`;
+            html += `<div class="stat-card success"><div class="stat-value">${data.reactivated}</div><div class="stat-label">Reactivadas</div></div>`;
+            html += '</div>';
+            
+            if (data.errors && data.errors.length > 0) {
+                html += '<div class="error-message" style="margin-top: 1rem;">';
+                html += '<h3>Errores:</h3><ul>';
+                data.errors.forEach(err => {
+                    html += `<li>${err}</li>`;
+                });
+                html += '</ul></div>';
+            }
+            
+            resultsContent.innerHTML = html;
+            resultsDiv.style.display = 'block';
+        } else {
+            const data = await response.json();
+            statusDiv.innerHTML = `<p class="text-error">❌ Error: ${data.detail || 'Error desconocido'}</p>`;
+        }
+    } catch (error) {
+        statusDiv.innerHTML = '<p class="text-error">❌ Error de conexión</p>';
+    } finally {
+        button.disabled = false;
+    }
+}
+</script>
+{% endblock %}

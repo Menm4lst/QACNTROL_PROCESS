@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block title %}Aplicaciones - QA Control{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📦 Aplicaciones</h1>
+    <div>
+        <a href="/apps/new" class="btn btn-success">➕ Nueva App</a>
+        <button onclick="document.getElementById('importModal').style.display='block'" class="btn btn-primary">📁 Importar CSV</button>
+    </div>
+</div>
+
+<div class="filter-section">
+    <form method="get" action="/apps">
+        <div class="filter-grid">
+            <input type="text" name="search" placeholder="Buscar por nombre..." value="{{ search }}">
+            
+            <select name="status">
+                <option value="">Todos los estados</option>
+                {% for s in statuses %}
+                <option value="{{ s }}" {% if s == selected_status %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+            
+            <select name="tier">
+                <option value="">Todos los tiers</option>
+                {% for t in tiers %}
+                <option value="{{ t }}" {% if t == selected_tier %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+            
+            <select name="lifecycle">
+                <option value="">Todos los ciclos</option>
+                {% for l in lifecycles %}
+                <option value="{{ l }}" {% if l == selected_lifecycle %}selected{% endif %}>{{ l }}</option>
+                {% endfor %}
+            </select>
+            
+            <select name="directory_group">
+                <option value="">Todos los directorios</option>
+                {% for d in directories %}
+                <option value="{{ d }}" {% if d == selected_directory %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+            </select>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="only_due" value="true" {% if only_due %}checked{% endif %}>
+                Solo Due
+            </label>
+            
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            <a href="/apps" class="btn">Limpiar</a>
+        </div>
+    </form>
+</div>
+
+<div class="section">
+    <p class="text-muted">Total: {{ apps|length }} aplicaciones</p>
+    
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Directorio</th>
+                <th>Tier</th>
+                <th>Estado</th>
+                <th>Ciclo</th>
+                <th>Última Prueba</th>
+                <th>Próxima Due</th>
+                <th>Vencido</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for app in apps %}
+            <tr {% if app.is_due %}class="row-due"{% endif %}>
+                <td><a href="/apps/{{ app.id }}">{{ app.name }}</a></td>
+                <td><span class="badge badge-{{ app.directory_group.value|lower }}">{{ app.directory_group.value }}</span></td>
+                <td><span class="badge badge-{{ app.importance_tier.value|lower }}">{{ app.importance_tier.value }}</span></td>
+                <td><span class="badge badge-{{ app.status.value|lower }}">{{ app.status.value }}</span></td>
+                <td><span class="badge badge-{{ app.lifecycle.value|lower }}">{{ app.lifecycle.value }}</span></td>
+                <td>{{ app.last_tested_at or '-' }}</td>
+                <td>{{ app.next_due_at or '-' }}</td>
+                <td>
+                    {% if app.days_overdue > 0 %}
+                    <span class="text-error">{{ app.days_overdue }}d</span>
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="/apps/{{ app.id }}" class="btn btn-sm">Ver</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal para importar CSV -->
+<div id="importModal" class="modal" style="display:none;">
+    <div class="modal-content" style="max-width: 600px;">
+        <span class="modal-close" onclick="document.getElementById('importModal').style.display='none'">&times;</span>
+        <h2>📁 Importar Aplicaciones desde CSV</h2>
+        
+        <form action="/api/apps/import-csv" method="post" enctype="multipart/form-data">
+            <div class="form-group">
+                <label>Archivo CSV:</label>
+                <input type="file" name="file" accept=".csv,.xlsx,.xls" required>
+                <small class="text-muted">Formatos: CSV, Excel (.xlsx, .xls)</small>
+            </div>
+            
+            <div class="alert alert-info">
+                <strong>Formato del archivo:</strong>
+                <pre style="margin-top: 10px; background: #f5f5f5; padding: 10px; border-radius: 4px;">name,directory_group,importance_tier,revalidate_every_days,lifecycle
+MiApp1,AESA,Essential,30,Active
+MiApp2,PESOS,Important,60,Active</pre>
+                <small>
+                    <strong>Columnas requeridas:</strong><br>
+                    • name (texto)<br>
+                    • directory_group (AESA o PESOS)<br>
+                    • importance_tier (Essential, Important, Normal)<br>
+                    • revalidate_every_days (número)<br>
+                    • lifecycle (Active, Deprecated, Retired, Archived)
+                </small>
+            </div>
+            
+            <div class="button-group">
+                <button type="submit" class="btn btn-success">Importar</button>
+                <button type="button" class="btn" onclick="document.getElementById('importModal').style.display='none'">Cancelar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background-color: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(5px);
+}
+
+.modal-content {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.98) 0%, rgba(30, 58, 138, 0.95) 100%);
+    margin: 5% auto;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    position: relative;
+    border: 2px solid var(--accent-color);
+    color: var(--text-color);
+}
+
+.modal-content h2 {
+    color: var(--accent-color);
+    margin-bottom: 1.5rem;
+}
+
+.modal-close {
+    position: absolute;
+    right: 15px;
+    top: 15px;
+    color: var(--text-secondary);
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.modal-close:hover {
+    color: var(--accent-color);
+    transform: rotate(90deg);
+}
+
+.alert-info {
+    background-color: rgba(59, 130, 246, 0.1);
+    border-left: 4px solid var(--accent-color);
+    padding: 15px;
+    margin: 15px 0;
+    border-radius: 6px;
+    color: var(--text-secondary);
+}
+
+.alert-info strong {
+    color: var(--accent-color);
+}
+
+.alert-info pre {
+    margin-top: 10px;
+    background: rgba(15, 23, 42, 0.6);
+    color: var(--accent-color);
+    padding: 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    font-family: 'Courier New', monospace;
+    font-size: 0.875rem;
+}
+
+.alert-info small {
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.page-header > div {
+    display: flex;
+    gap: 10px;
+}
+
+.button-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.btn-success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.btn-success:hover {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+}
+</style>
+{% endblock %}
